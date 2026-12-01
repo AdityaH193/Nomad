@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23140b07'/%3E%3Cpath d='M6 21h20v3H6z' fill='%23e8a355'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23ff7a3a'/%3E%3C/svg%3E">
+  <title>THE NOMAD: Survive the Wastelands</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./lib/three.module.js",
+    "three/addons/": "./lib/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="webgl-error" class="screen hidden">
+  <div class="panel">
+    <h1>WebGL unavailable</h1>
+    <p>THE NOMAD needs WebGL to run. Try a recent Chrome, Edge or Firefox window, enable hardware acceleration in your browser settings, and reload this page.</p>
+  </div>
+</div>
+
+<canvas id="scene"></canvas>
+
+<!-- ============ IN-GAME OVERLAYS ============ -->
+<div id="game-ui" class="hidden">
+  <div id="vignette"></div>
+  <div id="letterbox" class="hidden"><div class="bar top"></div><div class="bar bottom"></div></div>
+
+  <div id="hud">
+    <div id="meters"></div>
+    <div id="clock-box">
+      <div id="day-label">SURVIVED 0:00</div>
+      <div id="time-label">DAWN</div>
+      <div id="stockpile">Community supplies: 6:00 left</div>
+      <div id="purifier">Purifier 100% &middot; fails in 21:00</div>
+      <div id="veh-line">THE DRIFTER &middot; 0 km/h</div>
+      <div id="gun-line" class="hidden">GUN</div>
+      <div id="nav-line" class="hidden">NAV</div>
+    </div>
+  </div>
+
+  <div id="objective"><span id="objective-text">&mdash;</span></div>
+  <div id="hud-warn" class="hidden"></div>
+  <div id="crosshair" class="hidden"><i></i><i></i><i></i><i></i><b></b></div>
+  <canvas id="minimap" width="220" height="220"></canvas>
+  <div id="toasts"></div>
+  <div id="floaters"></div>
+  <div id="interact" class="hidden"><span id="interact-text">Hold <b>E</b> to loot</span><div id="interact-bar"><i></i></div></div>
+  <div id="tutorial" class="hidden"></div>
+  <div id="induction" class="hidden">
+    <div class="ind-head">
+      <span class="ind-step">STEP 1 / 13</span>
+      <button id="ind-skip" class="sm">SKIP</button>
+    </div>
+    <div class="ind-title">DRIVE THE DRIFTER</div>
+    <div class="ind-text"></div>
+    <div class="ind-why"></div>
+    <div class="ind-goal"><i></i><span></span></div>
+    <div class="ind-dots"></div>
+  </div>
+  <div id="fps" class="hidden">60 FPS</div>
+  <div id="warning" class="hidden"></div>
+
+  <div id="dialogue" class="hidden">
+    <div id="dlg-portrait"><span></span></div>
+    <div id="dlg-body">
+      <div id="dlg-name">WREN</div>
+      <div id="dlg-text"></div>
+      <div id="dlg-choices"></div>
+      <div id="dlg-hint">[Space] continue</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SCREENS ============ -->
+<div id="screen-title" class="screen hidden">
+  <div class="title-wrap">
+    <h1 class="logo">THE NOMAD</h1>
+    <div class="tagline">SURVIVE THE WASTELANDS</div>
+    <div class="menu">
+      <button data-act="start">START RUN</button>
+      <button data-act="continue" id="btn-continue">CONTINUE</button>
+      <button data-act="howto">HOW TO PLAY</button>
+      <button data-act="tutorial">START + TUTORIAL</button>
+      <button data-act="ps">PROBLEM STATEMENT</button>
+      <button data-act="showcase">JUDGE SHOWCASE</button>
+      <button data-act="fullscreen">FULLSCREEN</button>
+    </div>
+    <div class="credit-line">Three.js + Web Audio. One road, one failing purifier, three endings that matter.</div>
+  </div>
+</div>
+
+<div id="screen-intro" class="screen hidden">
+  <div id="intro-text"></div>
+  <button id="intro-skip" class="ghost-btn">SKIP [Esc]</button>
+</div>
+
+<div id="screen-howto" class="screen scroll hidden">
+  <div class="panel wide">
+    <h1>HOW TO PLAY</h1>
+    <div class="cols">
+      <div>
+        <h2>Controls</h2>
+        <table class="keys">
+          <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Drive / steer the Drifter</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Boost (burns fuel)</td></tr>
+          <tr><td><kbd>Mouse</kbd></td><td>Aim the mounted gun (Drifter, Pickup, Truck)</td></tr>
+          <tr><td><kbd>Left click</kbd></td><td>Fire &mdash; short bursts, the barrel overheats</td></tr>
+          <tr><td><kbd>E</kbd></td><td>Hold to loot / interact</td></tr>
+          <tr><td><kbd>R</kbd></td><td>Hold to restart a stalled engine</td></tr>
+          <tr><td><kbd>C</kbd></td><td>Crafting bench (at a settlement)</td></tr>
+          <tr><td><kbd>G</kbd></td><td>Supply allocation (at Ember Hollow)</td></tr>
+          <tr><td><kbd>Y</kbd></td><td>Garage: switch vehicle</td></tr>
+          <tr><td><kbd>M</kbd></td><td>Full map</td></tr>
+          <tr><td><kbd>V</kbd></td><td>Camera: chase / hood</td></tr>
+          <tr><td><kbd>P</kbd></td><td>Photo mode</td></tr>
+          <tr><td><kbd>H</kbd></td><td>Hide / show HUD</td></tr>
+          <tr><td><kbd>N</kbd></td><td>Debug: skip ahead 3 minutes</td></tr>
+          <tr><td><kbd>F2</kbd></td><td>Judge Showcase menu</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Pause</td></tr>
+        </table>
+        <p class="small">Gamepad: left stick steers, right trigger throttle, left trigger brake, A interact, B boost, Start pause.</p>
+      </div>
+      <div>
+        <h2>Your goal</h2>
+        <p>The Ember Hollow water purifier is dying. Its <b>integrity falls the entire run</b> &mdash; when it hits zero, forty people have no water. That countdown is your clock: patch it with scrap to buy time, and in the time you buy, find a purifier core.</p>
+        <p>Decide what your people become: <b>free</b>, <b>safe</b>, or <b>dead</b>.</p>
+        <h2>The map (<kbd>M</kbd>)</h2>
+        <p>The map plots a <b>checkpoint route</b> along the highway to your mission and ranks <b>leads</b> &mdash; salvage fields, known sites, unexplored sectors. Click any lead to navigate to it; diamonds are <b>potential scrap</b> you have spotted.</p>
+        <h2>Locations and tasks</h2>
+        <p>Every location has a <b>role</b> and tells you what it is for when you arrive. The map's <b>task board</b> lists all 17 tasks grouped by location, with what each pays. Press <b>GO</b> on any task to route there.</p>
+        <p class="small">Some sites become <b>infrastructure</b>: repair the gas station and it refuels you out on the far road; dig out the oasis and it gives water; fix the relay and it maps every wreck. That is how you make the deep waste survivable.</p>
+        <h2>Your meters</h2>
+        <ul class="legend">
+          <li><b class="c-fuel">FUEL</b> burns while you drive. Boost burns it fast. No fuel, no run.</li>
+          <li><b class="c-water">WATER</b> drains with time, twice as fast in a heatwave.</li>
+          <li><b class="c-food">FOOD</b> drains slowly. The community eats it too.</li>
+          <li><b class="c-hull">HULL</b> is your health. Rams, rocks and storms tear it.</li>
+          <li><b class="c-scrap">SCRAP</b> is currency: crafting, repairs, purifier patches.</li>
+          <li><b class="c-morale">MORALE</b> is the hope of Ember Hollow. Deliver supplies or they leave.</li>
+        </ul>
+        <p class="small">Loot is poor near home and rich far out. That is the whole game: how far do you dare go?</p>
+      </div>
+    </div>
+    <button class="back-btn" data-act="back">BACK</button>
+  </div>
+</div>
+
+<div id="screen-ps" class="screen scroll hidden">
+  <div class="panel wide">
+    <h1>SURVIVE BEYOND THE GRID</h1>
+    <div class="theme-row"><span class="tag free">FREEDOM</span><span class="tag surv">SURVIVAL</span><span class="tag loy">LOYALTY</span></div>
+    <p class="lead">Isolated communities. Limited resources. Unreliable technology. Hostile surroundings. Here is where each requirement lives in the game.</p>
+    <div id="ps-list"></div>
+    <button class="back-btn" data-act="back">BACK</button>
+  </div>
+</div>
+
+<div id="screen-showcase" class="screen scroll hidden">
+  <div class="panel wide">
+    <h1>JUDGE SHOWCASE</h1>
+    <p class="lead">One click per feature. Everything is set up for you.</p>
+    <div id="showcase-body"></div>
+    <button class="back-btn" data-act="back">BACK</button>
+  </div>
+</div>
+
+<div id="screen-settings" class="screen scroll hidden">
+  <div class="panel">
+    <h1>SETTINGS</h1>
+    <div id="settings-body"></div>
+    <button class="back-btn" data-act="back">BACK</button>
+  </div>
+</div>
+
+<div id="screen-pause" class="screen hidden">
+  <div class="panel">
+    <h1>PAUSED</h1>
+    <div id="pause-meters"></div>
+    <div class="menu">
+      <button data-act="resume">RESUME</button>
+      <button data-act="howto">CONTROLS</button>
+      <button data-act="showcase">SHOWCASE</button>
+      <button data-act="restart">RESTART RUN</button>
+      <button data-act="quit">QUIT TO TITLE</button>
+    </div>
+  </div>
+</div>
+
+<div id="screen-craft" class="screen hidden">
+  <div class="panel wide">
+    <h1>CRAFTING BENCH</h1>
+    <div class="sub">Scrap: <b id="craft-scrap">0</b> &nbsp;&middot;&nbsp; Parts wear out. Rebuild them when they break.</div>
+    <div id="craft-list"></div>
+    <button class="back-btn" data-act="back">CLOSE [C]</button>
+  </div>
+</div>
+
+<div id="screen-alloc" class="screen hidden">
+  <div class="panel wide">
+    <h1>SUPPLY ALLOCATION</h1>
+    <div class="sub">Ember Hollow, <b id="alloc-day">0:00</b> survived. What comes off the Drifter?</div>
+    <div id="alloc-body"></div>
+    <button class="back-btn" data-act="back">DONE [G]</button>
+  </div>
+</div>
+
+<div id="screen-garage" class="screen scroll hidden">
+  <div class="panel wide">
+    <h1>THE GARAGE</h1>
+    <div class="sub">Wren keeps what the waste gives back. Pick what you drive &mdash; your cargo and fuel come with you.</div>
+    <div id="garage-list"></div>
+    <button class="back-btn" data-act="back">CLOSE [Y]</button>
+  </div>
+</div>
+
+<div id="screen-map" class="screen hidden">
+  <div class="map-wrap">
+    <h1 class="map-title">WASTELAND MAP</h1>
+    <div class="map-cols">
+      <div class="map-main">
+        <canvas id="bigmap" width="700" height="700"></canvas>
+        <div class="map-legend" id="map-legend"></div>
+      </div>
+      <div class="map-side">
+        <div id="map-mission"></div>
+        <div id="map-supply"></div>
+        <h2 class="side-h">TASKS &mdash; WHAT EACH PLACE NEEDS</h2>
+        <div id="map-tasks"></div>
+        <h2 class="side-h">LEADS &mdash; WHERE TO DRIVE</h2>
+        <div id="map-leads"></div>
+      </div>
+    </div>
+    <button class="back-btn" data-act="back">CLOSE [M]</button>
+  </div>
+</div>
+
+<div id="screen-ending" class="screen scroll hidden">
+  <div class="panel wide" id="ending-body"></div>
+</div>
+
+<div id="screen-credits" class="screen scroll hidden">
+  <div class="panel" id="credits-body"></div>
+</div>
+
+<div id="photo-bar" class="hidden">
+  <span>PHOTO MODE &middot; drag to orbit &middot; scroll to zoom</span>
+  <button id="photo-shot">SAVE PNG</button>
+  <button id="photo-exit">EXIT [P]</button>
+</div>
+
+<div id="fader"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
